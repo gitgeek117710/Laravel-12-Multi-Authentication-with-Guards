@@ -1,0 +1,159 @@
+https://www.youtube.com/watch?v=6tB-Eo6pPjw - Laravel 12 Multi Authentication with Guards
+
+CMD: laravel new
+What is the name of your project?:
+ > laravel-multi-auth-with-guards
+ Which starter kit would you like to install? [None]:
+  [none    ] None
+  [react   ] React
+  [vue     ] Vue
+  [livewire] Livewire
+ > livewire
+ Which authentication provider do you prefer? [Laravel's built-in authentication]:
+  [laravel] Laravel's built-in authentication
+  [workos ] WorkOS (Requires WorkOS account)
+ Would you like to use Laravel Volt? (yes/no) [yes]:
+ >
+ Which testing framework do you prefer? [Pest]:
+  [0] Pest
+  [1] PHPUnit
+ > 0
+ Would you like to run npm install and npm run build? (yes/no) [yes]:
+> yes
+
+.env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=laravel_multi_auth_with_guards
+DB_USERNAME=root
+DB_PASSWORD=
+
+CMD: php artisan migrate
+
+register a user
+
+CMD: php artisan make:model Admin -m
+
+database/migrations/2025_08_25_192933_create_admins_table.php
+public function up(): void
+    {
+        Schema::create('admins', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->string('password');
+            $table->timestamps();
+        });
+    }
+
+CMD: php artisan migrate
+
+app/Models/Admin.php
+protected $fillable = [
+        'name',
+        'email',
+        'password',
+    ];
+use Illuminate\Foundation\Auth\User as Authenticatable;
+
+class Admin extends Authenticatable
+{
+
+config/auth.php
+'guards' => [
+        'web' => [
+            'driver' => 'session',
+            'provider' => 'users',
+        ],
+        'web' => [
+            'driver' => 'session',
+            'provider' => 'admin',
+        ],
+    ],
+'providers' => [
+        'users' => [
+            'driver' => 'eloquent',
+            'model' => env('AUTH_MODEL', App\Models\User::class),
+        ],
+        'admin' => [
+            'driver' => 'eloquent',
+            'model' => env('AUTH_MODEL', App\Models\Admin::class),
+        ],
+        // 'users' => [
+        //     'driver' => 'database',
+        //     'table' => 'users',
+        // ],
+    ],
+
+admin/auth.php
+//admin routes
+Volt::route('admin/login', 'auth.admin.login')
+        ->name('admin.login');
+
+create forlder admin and login.blade.php resources/views/livewire/auth/admin/login.blade.php
+
+copy the login.blade.php html from auth
+then change the title: <x-auth-header :title="__('Log in to Admin Panel')" :description="__('Enter your email and password below to log in')" />
+
+CMD: php artisan make:seeder AdminSeeder
+
+database/seeders/AdminSeeder.php
+use App\Models\Admin;
+Admin::create([
+            'name' => 'Admin User',
+            'email' => 'admin@example.com',
+            'password' => bcrypt('password'),
+        ]);
+
+CMD: php artisan db:seed AdminSeeder
+
+database/seeders/AdminSeeder.php
+ if (! Auth::guard('admin')->attempt(['email' => $this->email, 'password' => $this->password],
+
+ routes/web.php
+ Route::view('admin/dashboard', 'admin.dashboard')
+    ->middleware(['auth:admin'])
+    ->name('admin.dashboard');
+
+resources/views/livewire/auth/admin/login.blade.php
+$this->redirectIntended(default: route('admin.dashboard', absolute: false), navigate: true);
+
+create: resources/views/admin/dashboard.blade.php
+copy dashboard.blade.php html
+
+app/Models/Admin.php
+public function initials(): string
+    {
+        return Str::of($this->name)
+            ->explode(' ')
+            ->take(2)
+            ->map(fn ($word) => Str::substr($word, 0, 1))
+            ->implode('');
+    }
+
+create: resources/views/components/layouts/app-admin.blade.php
+<x-layouts.app.sidebar :title="$title ?? null">
+    <flux:main>
+        {{ $slot }}
+    </flux:main>
+</x-layouts.app.sidebar>
+
+create: resources/views/components/layouts/app/header-admin.blade.php
+copy header.blade.php
+
+create: resources/views/components/layouts/app.admin.blade.php
+<x-layouts.app.header-admin :title="$title ?? null">
+    <flux:main>
+        {{ $slot }}
+    </flux:main>
+</x-layouts.app.header-admin>
+
+change the logo create: resources/views/components/layouts/app/header-admin.blade.php
+copy app-logo.blade.php
+<div class="flex aspect-square size-8 items-center justify-center rounded-md bg-accent-content text-accent-foreground">
+    <x-app-logo-icon class="size-5 fill-current text-white dark:text-black" />
+</div>
+<div class="ms-1 grid flex-1 text-start text-sm">
+    <span class="mb-0.5 truncate leading-tight font-semibold">Laravel Starter Kit</span>
+</div>
